@@ -146,42 +146,26 @@ jobs:
           test -s "$HOME/.agents/skills/muse-cli/SKILL.md"
           bun --version
 
-      # MUSE_CLI_RAW points the download of install.ps1 at this checkout.
-      - name: Install through the curl pipe in Git Bash
+      - name: Check Windows Git Bash installer guidance
         if: runner.os == 'Windows' && matrix.shell == 'bash'
         run: |
-          cat install.sh | MUSE_CLI_RAW="file:///$(pwd -W)" bash
-          export PATH="$HOME/.local/bin:$HOME/.bun/bin:$PATH"
-          muse-cli --version
-          muse-cli --help >/dev/null
-          test -s "$HOME/.agents/skills/muse-cli/SKILL.md"
-          bun --version
+          if bash install.sh >installer.log 2>&1; then exit 1; fi
+          grep -F 'local install.ps1' installer.log
 
-      # Same as irm | iex: the script runs inside this session, which must survive it.
-      - name: Install through Invoke-Expression
+      - uses: actions/setup-python@v7
+        if: matrix.shell != 'bash'
+        with:
+          python-version: "3.12"
+
+      - name: Install and test Windows review client from checkout
         if: matrix.shell != 'bash'
         run: |
-          # An exit in the script would end this step early and skip the checks below.
-          $ast = [System.Management.Automation.Language.Parser]::ParseFile("$PWD\install.ps1", [ref]$null, [ref]$null)
-          if ($ast.FindAll({ $args[0] -is [System.Management.Automation.Language.ExitStatementAst] }, $true).Count) { throw 'install.ps1 must not call exit' }
-          # A failed command just before the Bun probe must not make it reject a working Bun.
-          $probe = [regex]::Match((Get-Content -Raw ./install.ps1), '(?ms)^    function Get-BunVersion.*?^    }').Value
-          Invoke-Expression $probe
-          Set-Content "$env:RUNNER_TEMP\fakebun.cmd" '@echo 1.4.5'
-          cmd /c exit 17
-          if ((Get-BunVersion "$env:RUNNER_TEMP\fakebun.cmd") -ne [version]'1.4.5') { throw 'Get-BunVersion rejected a working Bun' }
-          $before = $ErrorActionPreference
-          Get-Content -Raw ./install.ps1 | Invoke-Expression
-          Write-Host 'session still open'
-          if ($ErrorActionPreference -ne $before) { throw 'install.ps1 changed ErrorActionPreference' }
-          # No PATH edits here: the installer must expose both commands in this session.
-          muse-cli --version
+          $venv = Join-Path $env:RUNNER_TEMP 'muse-review-venv'
+          python -m venv $venv
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          muse-cli --help | Out-Null
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-          if (-not (Test-Path "$HOME\.agents\skills\muse-cli\SKILL.md")) { throw 'skill missing' }
-          bun --version
-          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $python = Join-Path $venv 'Scripts/python.exe'
+          .\install.ps1 -Python $python
+          & $python -m unittest discover -s tests -p test_windows_review.py -v
   record-release:
     name: Commit version and tag
     needs: [build, app]

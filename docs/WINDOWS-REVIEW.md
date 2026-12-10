@@ -3,12 +3,23 @@
 From a pinned checkout of this fork, install into a dedicated Python environment
 with `.\install.ps1 -Python C:\path\to\venv\Scripts\python.exe`. Use the same
 dedicated Windows account for enrollment and for the process that runs reviews.
-Only sign in to the intended Muse account in that user's Firefox. In Muse, select
-an existing side chat dedicated to reviews and copy its UUID from the web URL.
-In an interactive terminal, run `muse-review setup --thread <UUID>`.
-Enrollment uses the fork's existing Firefox sign-in reader. It replaces the
-protected profile after a successful enrollment. Existing upstream profiles,
-backups and cached tokens are separate; review their retention if migrating.
+The pinned checkout fixes the client source. The installer resolves build and
+runtime dependencies from the package index without a hash lock.
+
+Select an existing side chat in your free personal Muse account and copy its
+UUID from the web URL. In an interactive local terminal, run
+`muse-review setup --thread <UUID>`. At the hidden prompt, enter only the value
+of your own Muse session credential (`hatch_sess`). Treat it like a password.
+Keep it out of T3 conversations, command arguments, environment variables and
+scripts. Enrollment requires this value to be available to the operator.
+The client does not open a browser profile or copy its cookie database.
+
+Setup queries the account's chat list, checks that the UUID identifies a side
+chat, closes the connection, then replaces the encrypted profile. Setup sends no
+chat message. A rejected credential, unknown chat, or service failure preserves
+the previous file. An earlier Windows review profile requires one new setup
+before it can send, because its destination was never verified. Existing
+upstream plaintext profiles, backups and browser storage are separate.
 
 For T3 or another local caller, fix the executable to the installed
 `muse-review.exe` and the arguments to `ask`. Send the selected question or
@@ -30,11 +41,13 @@ the response as data.
 
 ## Trust boundaries
 
-- The only persistent review credential is a current-user DPAPI-protected blob
-  under `%LOCALAPPDATA%\MuseReview`. Credentials and the selected thread are
-  replaced atomically. Temporary files contain ciphertext. The short-lived
-  gateway tokens stay in memory. The client does not read the upstream plaintext
-  profile, cache replies, or check for updates.
+- The review client writes its session credential and chat UUID to
+  `AppData\Local\MuseReview\profile.dpapi` under the current Windows profile.
+  It uses current-user DPAPI and replaces the file atomically. The temporary
+  file for this write contains ciphertext. Gateway tokens stay in process
+  memory. The storage path requires the standard private local AppData folder
+  on a fixed drive and rejects reparse points. Keep the normal per-user folder
+  permissions. Shared or redirected profile storage is unsupported.
 - Anyone able to run arbitrary code as the enrolled Windows user can use that
   user's DPAPI keys. Keep the profile out of sync and backup locations. Install
   the runner under a dedicated OS identity or in an isolated VM when T3 or

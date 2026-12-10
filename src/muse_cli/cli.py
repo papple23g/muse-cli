@@ -9,7 +9,6 @@ instead; it prints those steps when something is missing.
 Then: muse-cli status | muse-cli threads | muse-cli history | muse-cli send "hello" | ...
 """
 import argparse
-from collections.abc import Callable
 import hashlib
 import json
 import os
@@ -353,11 +352,7 @@ def _print_need_browser_login(err):
     _print_hand_copy()
 
 
-def cmd_auth_export(
-    args: argparse.Namespace | None,
-    *,
-    protected_sink: Callable[[str], None] | None = None,
-) -> None:
+def cmd_auth_export(args: argparse.Namespace | None) -> None:
     choice = getattr(args, "browser", None) or "auto"
     jar, source = None, "Chrome"
     if choice != "agent-browser":
@@ -401,9 +396,6 @@ def cmd_auth_export(
             "TRUE" if c.get("secure") else "FALSE",
             str(int(c.get("expires", 0) or 0)), c["name"], c["value"],
         ]))
-    if protected_sink is not None:
-        protected_sink("\n".join(lines) + "\n")
-        return
     os.makedirs(CONFIG_DIR, exist_ok=True)
     if os.path.exists(COOKIES_FILE):
         os.replace(COOKIES_FILE, COOKIES_FILE + ".bak")

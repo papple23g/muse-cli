@@ -5,9 +5,10 @@ description: Manage a personal muse.ai agent from the terminal (send messages, r
 
 # muse-cli: drive a muse.ai personal agent from the terminal
 
-On Windows with the papple23g review fork, use the installed `muse-review ask`
+On Windows with the review edition, use the installed `muse-review ask`
 and pass only user-selected text on UTF-8 stdin. Enrollment is an interactive
-operator task. Stop if the fixed review executable or profile is unavailable.
+operator task in a local terminal. Never ask for the session credential in
+chat. Stop if the fixed review executable or profile is unavailable.
 The general installation and command instructions below apply to other builds.
 
 Assume a bare machine: only this skill is present. No repo clone, no

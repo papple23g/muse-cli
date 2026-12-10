@@ -13,7 +13,7 @@ $interpreter = (Get-Item -LiteralPath $Python -ErrorAction Stop).FullName
 & $interpreter -c "import sys; sys.exit(0 if sys.prefix != sys.base_prefix else 1)"
 if ($LASTEXITCODE -ne 0) { throw 'Select python.exe from a dedicated virtual environment.' }
 
-& $interpreter -m pip --version *> $null
+& $interpreter -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('pip') else 1)"
 if ($LASTEXITCODE -eq 0) {
     & $interpreter -m pip install $PSScriptRoot
 } else {
