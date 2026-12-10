@@ -127,6 +127,10 @@ def load_cookies(path):
     """Accept an 'a=b; c=d' line, {"cookies": {...}} JSON, or a Netscape cookie jar."""
     with open(path) as fh:
         text = fh.read()
+    return parse_cookie_text(text, path)
+
+
+def parse_cookie_text(text: str, path: str) -> str:
     raw = text.strip()
     if raw.startswith("{"):
         try:

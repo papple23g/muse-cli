@@ -1196,6 +1196,8 @@ def main(argv=None):
     ap.add_argument("--demo", action="store_true", help="made-up data, no network")
     args = ap.parse_args(argv)
     demo = args.demo or os.environ.get("MUSE_CLI_DEMO") == "1"
+    if os.name == "nt" and not demo:
+        ap.error("On Windows use the restricted muse-review client. The general UI bridge is disabled.")
     writer = Writer(isolate_stdout())
     try:
         writer.event("ready", {"version": __version__, "demo": demo})

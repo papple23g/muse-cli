@@ -1,3 +1,3 @@
-from .cli import main
+from .review import platform_main
 
-main()
+raise SystemExit(platform_main())

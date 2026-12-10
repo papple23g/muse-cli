@@ -1,3 +1,11 @@
+## Windows review edition
+
+On Windows this fork's installed `muse-cli` and `muse-review` commands accept
+only `setup` and `ask`. Run the installer from a pinned checkout of this fork
+as described in [Windows review](docs/WINDOWS-REVIEW.md). It sends UTF-8 text
+to a single operator-selected side chat. The general-client instructions below,
+including PyPI badges and upstream installer links, apply to the upstream build.
+
 <div align="center">
 
 # muse-cli

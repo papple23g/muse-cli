@@ -9,6 +9,7 @@ instead; it prints those steps when something is missing.
 Then: muse-cli status | muse-cli threads | muse-cli history | muse-cli send "hello" | ...
 """
 import argparse
+from collections.abc import Callable
 import hashlib
 import json
 import os
@@ -79,11 +80,21 @@ def connect(cfg):
         except Exception:
             pass
         _drop_tokens()
-    vm_id = cfg.get("vm_id") or fetch_session_info(cookies)["vm_id"]
+    return fresh_gateway(cookies, vm_id=cfg.get("vm_id"), cache=True)
+
+
+def fresh_gateway(
+    cookies: str,
+    *,
+    vm_id: str | None = None,
+    cache: bool,
+) -> Gateway:
+    vm_id = vm_id or fetch_session_info(cookies)["vm_id"]
     access_token = fetch_access_token(cookies)
     hatch_token = fetch_hatch_token(cookies, access_token, vm_id)
     gw = Gateway(cookies, vm_id=vm_id, access_token=access_token, hatch_token=hatch_token)
-    _save_tokens(cookies, {"vm_id": vm_id, "access_token": access_token, "hatch_token": hatch_token})
+    if cache:
+        _save_tokens(cookies, {"vm_id": vm_id, "access_token": access_token, "hatch_token": hatch_token})
     return gw
 
 
@@ -342,8 +353,11 @@ def _print_need_browser_login(err):
     _print_hand_copy()
 
 
-def cmd_auth_export(args):
-    os.makedirs(CONFIG_DIR, exist_ok=True)
+def cmd_auth_export(
+    args: argparse.Namespace | None,
+    *,
+    protected_sink: Callable[[str], None] | None = None,
+) -> None:
     choice = getattr(args, "browser", None) or "auto"
     jar, source = None, "Chrome"
     if choice != "agent-browser":
@@ -377,7 +391,7 @@ def cmd_auth_export(args):
         print("That cookie is set only after you log in at https://muse.ai/.", file=sys.stderr)
         print("Log in, leave the muse.ai tab open, and run `muse-cli auth export` again.",
               file=sys.stderr)
-        print(f"Left {COOKIES_FILE} unchanged.", file=sys.stderr)
+        print("The previous login was kept.", file=sys.stderr)
         sys.exit(1)
     lines = ["# Netscape HTTP Cookie File"]
     for c in jar:
@@ -387,6 +401,10 @@ def cmd_auth_export(args):
             "TRUE" if c.get("secure") else "FALSE",
             str(int(c.get("expires", 0) or 0)), c["name"], c["value"],
         ]))
+    if protected_sink is not None:
+        protected_sink("\n".join(lines) + "\n")
+        return
+    os.makedirs(CONFIG_DIR, exist_ok=True)
     if os.path.exists(COOKIES_FILE):
         os.replace(COOKIES_FILE, COOKIES_FILE + ".bak")
     # Create the file at 0600 so the cookies are never readable by others,
@@ -646,9 +664,19 @@ SETTLE = 15
 def cmd_send(args):
     cfg = load_config()
     gw = connect(cfg)
+    out(send_connected(args, cfg["node_id"], gw))
+
+
+def send_connected(
+    args: argparse.Namespace,
+    node_id: str,
+    gw: Gateway,
+    *,
+    completed_only: bool = False,
+) -> dict:
     try:
         params = {"items": [{"type": "text", "text": args.text}],
-                  "node_id": cfg["node_id"], "capabilities": {}}
+                  "node_id": node_id, "capabilities": {}}
         if args.thread:
             params["session_id"] = args.thread
         # chat.history without session_id reads the main chat; with it, the
@@ -658,9 +686,8 @@ def cmd_send(args):
         baseline = max((e.get("seq") or 0 for e in h.get("chat_events", [])), default=0)
         stream_sid = gw._open("chat.stream", body=params)
         if not args.wait:
-            out({"sent": True, "stream": stream_sid,
-                 "note": "fire-and-forget; check `muse-cli history` for the reply"})
-            return
+            return {"sent": True, "stream": stream_sid,
+                    "note": "fire-and-forget; check `muse-cli history` for the reply"}
 
         # The reply is picked up by polling history, not by watching the
         # live stream: threaded replies never arrive as live events, live
@@ -677,7 +704,9 @@ def cmd_send(args):
                 continue
             evs = sorted(h.get("chat_events", []), key=lambda e: e.get("seq", 0))
             for ev in evs:
-                if is_reply(ev, baseline):
+                if is_reply(ev, baseline) and (
+                    not completed_only or ev["payload"].get("status") == "completed"
+                ):
                     reply = fmt_event(ev)
                     break
             if reply is None:
@@ -720,7 +749,7 @@ def cmd_send(args):
             result["reply"] = reply
         else:
             result["note"] = f"no assistant reply within {args.wait}s; check `muse-cli history`"
-        out(result)
+        return result
     finally:
         gw.close()
 
@@ -2007,4 +2036,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    if os.name == "nt":
+        from .review import main as review_main
+        raise SystemExit(review_main())
     main()

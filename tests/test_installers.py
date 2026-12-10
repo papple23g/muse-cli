@@ -17,7 +17,12 @@ MIN_BUN = ".".join(str(n) for n in tui.MIN_BUN)
 class InstallerTest(unittest.TestCase):
     def test_min_bun_matches_launcher(self):
         self.assertIn(f'MIN_BUN="{MIN_BUN}"', INSTALL_SH.read_text())
-        self.assertIn(f"$MinBun = [version]'{MIN_BUN}'", INSTALL_PS1.read_text())
+
+    def test_windows_installer_uses_local_checkout(self) -> None:
+        script = INSTALL_PS1.read_text()
+        self.assertIn("pip install $PSScriptRoot", script)
+        self.assertIn("muse-review.exe", script)
+        self.assertNotIn("https://", script)
 
     def test_ps1_is_ascii(self):
         # Windows PowerShell 5.1 decodes BOM-less scripts with the legacy code page.
@@ -42,41 +47,18 @@ class InstallerTest(unittest.TestCase):
                 self.assertEqual(r.returncode == 0, ok, version)
 
     @unittest.skipUnless(shutil.which("bash") and os.name != "nt", "needs bash")
-    def test_git_bash_hands_off_to_install_ps1(self):
+    def test_git_bash_requires_local_windows_installer(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            stubs = tmp / "stubs"
-            stubs.mkdir()
-            log = tmp / "log"
-            for name, body in {
-                "uname": "echo MINGW64_NT-10.0",
-                "powershell.exe": f'echo "powershell $*" >> "{log}"; cat "${{@: -1}}" >> "{log}"',
-                "curl": f'echo "curl $*" >> "{log}"\n'
-                        'while [ $# -gt 0 ]; do [ "$1" = -o ] && echo "downloaded ps1" > "$2"; shift; done',
-            }.items():
-                (stubs / name).write_text(f"#!/bin/bash\n{body}\n")
-                (stubs / name).chmod(0o755)
-            work = tmp / "work"
-            work.mkdir()
-            # A piped install must not run an unrelated install.ps1 in the cwd.
-            (work / "install.ps1").write_text("unrelated\n")
-            env = {"PATH": f"{stubs}:/usr/bin:/bin", "HOME": str(tmp),
-                   "MUSE_CLI_RAW": "https://example.test/raw"}
-            piped = subprocess.run(["bash", "-c", f'cat "{INSTALL_SH}" | bash'],
-                                   cwd=work, env=env, capture_output=True, text=True)
-            self.assertEqual(piped.returncode, 0, piped.stderr)
-            out = log.read_text()
-            self.assertIn("curl -fsSL https://example.test/raw/install.ps1 -o ", out)
-            self.assertIn("downloaded ps1", out)
-            self.assertNotIn("unrelated", out)
-
-            log.unlink()
-            local = subprocess.run(["bash", str(INSTALL_SH)], cwd=work, env=env,
-                                   capture_output=True, text=True)
-            self.assertEqual(local.returncode, 0, local.stderr)
-            out = log.read_text()
-            self.assertNotIn("curl", out)
-            self.assertIn(f"-File {INSTALL_PS1}", out)
+            directory = Path(tmp)
+            uname = directory / "uname"
+            uname.write_text("#!/bin/sh\necho MINGW64_NT\n")
+            uname.chmod(0o755)
+            result = subprocess.run(
+                ["bash", str(INSTALL_SH)], cwd=directory, capture_output=True, text=True,
+                env={"PATH": f"{directory}:/usr/bin:/bin", "HOME": tmp},
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("install.ps1 -Python", result.stderr)
 
 
     @unittest.skipUnless(shutil.which("bash") and os.name != "nt", "needs bash and a pty")

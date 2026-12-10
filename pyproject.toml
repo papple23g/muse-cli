@@ -77,7 +77,8 @@ Changelog = "https://github.com/nikships/muse-cli/releases"
 "Protocol Notes" = "https://github.com/nikships/muse-cli/blob/main/docs/PROTOCOL.md"
 
 [project.scripts]
-muse-cli = "muse_cli.cli:main"
+muse-cli = "muse_cli.review:platform_main"
+muse-review = "muse_cli.review:main"
 
 [tool.hatch.version]
 path = "src/muse_cli/__init__.py"

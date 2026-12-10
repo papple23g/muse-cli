@@ -1,3 +1,7 @@
+## Windows 審查版
+
+此 fork 的 Windows 入口只提供綁定副聊天室及送出審查文字兩項操作。請從固定版本的原始碼安裝，操作與權限範圍見 [Windows 審查說明](docs/WINDOWS-REVIEW.md)。下方 PyPI 與上游安裝連結指向通用版。
+
 <div align="center">
 
 # muse-cli

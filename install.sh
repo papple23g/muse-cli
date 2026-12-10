@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # muse-cli installer: the CLI (from PyPI, via uv), the agent skill, and Bun for
 # the full-screen app. Installs whatever is missing and checks each step.
-# macOS, Linux, WSL, and Git Bash on Windows (which hands off to install.ps1):
+# macOS, Linux and WSL:
 #   curl -fsSL https://raw.githubusercontent.com/nikships/muse-cli/main/install.sh | bash
-# Windows PowerShell:
-#   irm https://raw.githubusercontent.com/nikships/muse-cli/main/install.ps1 | iex
+# Windows: use install.ps1 from a pinned checkout of the review fork.
 set -u
 
 REPO_URL="${MUSE_CLI_REPO:-https://github.com/nikships/muse-cli.git}"
@@ -21,25 +20,7 @@ fail() { echo "install failed: $1" >&2; exit 1; }
 
 case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*)
-    # uv and Bun need their native Windows installers, so run install.ps1.
-    command -v powershell.exe >/dev/null || fail "powershell.exe not found"
-    # Piped through curl, BASH_SOURCE is empty: never pick up ./install.ps1.
-    src="${BASH_SOURCE[0]:-}"
-    tmp=""
-    if [ -n "$src" ] && [ -f "$(dirname "$src")/install.ps1" ]; then
-      ps1="$(dirname "$src")/install.ps1"
-    else
-      tmp="$(mktemp -d)" || fail "could not create a temporary directory"
-      ps1="$tmp/install.ps1"
-      curl -fsSL "$RAW_URL/install.ps1" -o "$ps1" || { rm -rf "$tmp"; fail "could not download install.ps1"; }
-    fi
-    echo "Windows detected; running install.ps1 in PowerShell"
-    # This shell's stdin is the curl pipe, so the app cannot open from here.
-    MUSE_CLI_NO_LAUNCH=1 powershell.exe -NoProfile -ExecutionPolicy Bypass \
-      -File "$(cygpath -w "$ps1" 2>/dev/null || echo "$ps1")"
-    code=$?
-    [ -n "$tmp" ] && rm -rf "$tmp"
-    exit "$code"
+    fail "Use the review fork's local install.ps1 -Python <venv-python.exe> from PowerShell."
     ;;
 esac
 
